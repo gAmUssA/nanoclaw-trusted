@@ -7,16 +7,15 @@ applyTo: "** — when answering substantive trusted-tier questions or producing 
 
 ## Verification sources
 
-- Calendar events: `google-calendar.py events-list`; tasks: `google-tasks.py list`/`get`.
-- Invoke `Skill(skill: "google-ops")` or run scripts at `/home/node/.claude/skills/tessl__google-ops/scripts/<script>.py`.
-- Zoho: use read-only `zoho-mail` on main/trusted. Gmail: use sanitizing fetch skills. `jbaruch/nanoclaw-admin` `rules/google-access.md` owns op names, arguments, and the Gmail exception.
+- Verify Calendar and Tasks using `Skill(skill: "google-ops")`.
+- Zoho: use read-only `zoho-mail` on main/trusted. Gmail: use sanitizing Gmail-fetch skills. `jbaruch/nanoclaw-admin` `rules/google-access.md` owns op names, arguments, and the Gmail exception.
 - GitHub: use authenticated `gh` per `github-data-via-gh`.
 
 ## Google boundaries
 
 - The OneCLI gateway injects and refreshes authorization; no Google credential belongs in the container.
 - Never read Google keys from the environment or send an `Authorization` header; a container credential is a bug, never a fallback.
-- Calendar/Tasks scripts ship on main and trusted without admin co-loading. Trusted access is read-only: Calendar `events-list`; Tasks `list-tasklists`/`list`/`get`.
+- Calendar/Tasks scripts ship on main and trusted without admin co-loading. Trusted access is read-only.
 - Sanitizing Gmail-fetch ships in admin, baseline on main only. Trusted non-main has no Gmail-verification path; report Gmail claims as unverified, never raw-fetch.
 - On `access_restricted`, report the claim unverified; do not assert it or try another route.
 
