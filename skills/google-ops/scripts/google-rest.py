@@ -97,7 +97,7 @@ PER_CALL_TIMEOUT_SECONDS = 90.0
 GATEWAY_NOT_INJECTING_HINT = (
     "the OneCLI gateway is not authenticating this request. Check that the spawn "
     "carries HTTPS_PROXY + the mounted CA (src/container-runner.ts), and that the "
-    "Google app has a valid connection in OneCLI (`onecli apps list`). A listed connection may still have "
+    "Google app has a valid connection in OneCLI (`onecli apps list` on the host). A listed connection may still have "
     "an expired or revoked refresh token and require Google reauthorization"
 )
 

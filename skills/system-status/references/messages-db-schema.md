@@ -5,7 +5,7 @@ Lookup data for `rules/messages-db-schema.md`, which owns query, mutation, and d
 ## Tables and lookup values
 
 - **`registered_groups`**: `jid`, `name`, `folder`, `trigger_pattern`, `added_at`, `container_config`, `requires_trigger`, `is_main`. `container_config` JSON holds `trusted`.
-- **`chats`**: `jid`, `name`, `last_message_time`, `channel`, `is_group`.
+- **`chats`**: `jid`, `name`, `last_message_time`, `channel`, `is_group`, plus nullable `username` from host migration state-030: the public Telegram username from platform chat metadata for a public group or channel, never inferred from `name` or a sender. Existing rows stay `NULL` until the host observes that metadata; treat `NULL` as unknown, not as private.
 - **`messages`**: `id`, `chat_jid`, `sender`, `sender_name`, `content`, `timestamp`, `is_from_me`, `is_bot_message`, `reply_to_message_id`, `reply_to_message_content`, `reply_to_sender_name`, `telegram_message_id`.
 - **`scheduled_tasks`**: `id`, `group_folder`, `chat_jid`, `prompt`, `schedule_type`, `schedule_value`, `next_run`, `last_run`, `last_result`, `status`, `created_at`, `context_mode`, `script`, `created_by_role`, `schedule_timezone`, `continuation_cycle_id`, `session_id`, `source`.
 - **`tz_state`**: `id`, `current_tz`, `home_tz`, `scheduler_tz`, `schema_version`, `segments`, `last_stale_warning_at`.
@@ -19,7 +19,19 @@ Lookup data for `rules/messages-db-schema.md`, which owns query, mutation, and d
 The `jbaruch/nanoclaw` host orchestrator owns this database and all schema changes. Source evidence below is pinned to host commit `ef8cf4d6837427f8924deda83b7af00c215996fc`; check the running host's revision before assuming a newer shape.
 
 - Legacy runtime tables: `chats`, `messages`, `scheduled_tasks`, `task_run_logs`, `sessions`, `registered_groups`. [src/db.ts `createSchema`](https://github.com/jbaruch/nanoclaw/blob/ef8cf4d6837427f8924deda83b7af00c215996fc/src/db.ts#L109) initializes them. Its inline upgrades add columns, rebuild `task_run_logs` for cascading deletes, and rebuild `sessions` for the composite key. [`initDatabase`](https://github.com/jbaruch/nanoclaw/blob/ef8cf4d6837427f8924deda83b7af00c215996fc/src/db.ts#L549) calls `createSchema` then `applyStateMigrations`. These legacy tables have no per-record version guarantee.
-- Versioned state tables: `phase_completions` is initialized by [state-009-phase-completions.ts](https://github.com/jbaruch/nanoclaw/blob/ef8cf4d6837427f8924deda83b7af00c215996fc/src/state-migrations/state-009-phase-completions.ts); `tz_state` and `follow_me_tasks` by [state-010-tz-state.ts](https://github.com/jbaruch/nanoclaw/blob/ef8cf4d6837427f8924deda83b7af00c215996fc/src/state-migrations/state-010-tz-state.ts). Subsequent timezone changes are `state-012-tz-state-segments.ts`, `state-013-tz-state-segments-datetime.ts`, and `state-015-tz-state-stale-warning.ts` in that directory. The [migration registry](https://github.com/jbaruch/nanoclaw/blob/ef8cf4d6837427f8924deda83b7af00c215996fc/src/state-migrations/index.ts) is authoritative for ordered upgrades, including later additions to legacy tables.
+- Versioned state tables: `phase_completions` is initialized by [state-009-phase-completions.ts](https://github.com/jbaruch/nanoclaw/blob/ef8cf4d6837427f8924deda83b7af00c215996fc/src/state-migrations/state-009-phase-completions.ts); `tz_state` and `follow_me_tasks` by [state-010-tz-state.ts](https://github.com/jbaruch/nanoclaw/blob/ef8cf4d6837427f8924deda83b7af00c215996fc/src/state-migrations/state-010-tz-state.ts). Subsequent timezone changes are `state-012-tz-state-segments.ts`, `state-013-tz-state-segments-datetime.ts`, and `state-015-tz-state-stale-warning.ts` in that directory. The [migration registry](https://github.com/jbaruch/nanoclaw/blob/ef8cf4d6837427f8924deda83b7af00c215996fc/src/state-migrations/index.ts) is authoritative for ordered upgrades, including later additions to legacy tables. One such addition is `chats.username`: host state migration `state-030` (jbaruch/nanoclaw#1539) adds it without backfill, after the pinned commit above.
+
+## Tested candidate schema (state-031, not deployed)
+
+Host migration [state-031-scheduled-task-model.ts](https://github.com/jbaruch/nanoclaw/blob/c9f9f7174b4ddfa7c4ec9bc89f2e6ae4c0d0597b/src/state-migrations/state-031-scheduled-task-model.ts) at commit `c9f9f7174b4ddfa7c4ec9bc89f2e6ae4c0d0597b` adds three `scheduled_tasks` columns:
+
+| Column | Definition |
+|---|---|
+| `agent_model_approved` | `INTEGER NOT NULL DEFAULT 0` |
+| `agent_model_implicit` | `INTEGER NOT NULL DEFAULT 0` |
+| `schema_version` | `INTEGER NOT NULL DEFAULT 1` |
+
+`test_stuck_task_crosses_grace_window` in `tests/test_system_status_checks.py` applies those additions to a local fixture, verifies the defaults on an existing row, and checks that the reader's exit code, stdout, and stderr are unchanged. This is compatibility evidence only and does not update the Host baseline above.
 
 ## Shipped readers
 
